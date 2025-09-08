@@ -1,5 +1,6 @@
 from flask import Flask, request, jsonify
 import datetime
+import json
 
 app = Flask(__name__)
 
@@ -10,17 +11,25 @@ messages = []
 def send_message():
     data = None
 
-    # JSON geldiyse yakala
+    # 1. JSON formatını dene
     if request.is_json:
         data = request.get_json(silent=True)
-    else:
-        # Form-data ya da x-www-form-urlencoded geldiyse yakala
+
+    # 2. Form-data veya x-www-form-urlencoded formatını dene
+    if not data and request.form:
         data = request.form.to_dict()
+
+    # 3. Raw body içeriğini dene (App Inventor bazen header yanlış gönderiyor)
+    if not data and request.data:
+        try:
+            data = json.loads(request.data.decode("utf-8"))
+        except Exception:
+            pass
 
     if not data:
         return jsonify({"error": "Veri alınamadı"}), 400
 
-    # Zorunlu alanları al
+    # Alanları kontrol et
     user = data.get("user", "")
     text = data.get("text", "")
     image = data.get("image", "")
