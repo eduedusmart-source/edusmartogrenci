@@ -4,32 +4,34 @@ import json
 
 app = Flask(__name__)
 
-# Basit hafıza içi "database"
 messages = []
 
 @app.route('/send_message', methods=['POST'])
 def send_message():
     data = None
 
-    # 1. JSON formatını dene
-    if request.is_json:
-        data = request.get_json(silent=True)
+    # 1. Önce body'yi string olarak oku (header'a bakma!)
+    raw_data = request.data.decode("utf-8", errors="ignore")
 
-    # 2. Form-data veya x-www-form-urlencoded formatını dene
+    # 2. JSON dene
+    try:
+        data = json.loads(raw_data)
+    except Exception:
+        data = None
+
+    # 3. JSON olmadıysa form-data dene
     if not data and request.form:
         data = request.form.to_dict()
 
-    # 3. Raw body içeriğini dene (App Inventor bazen header yanlış gönderiyor)
-    if not data and request.data:
-        try:
-            data = json.loads(request.data.decode("utf-8"))
-        except Exception:
-            pass
-
+    # 4. Hâlâ yoksa hata ver
     if not data:
-        return jsonify({"error": "Veri alınamadı"}), 400
+        return jsonify({
+            "error": "Veri parse edilemedi",
+            "raw": raw_data,                # debug için
+            "headers": dict(request.headers) # debug için
+        }), 415
 
-    # Alanları kontrol et
+    # Alanları al
     user = data.get("user", "")
     text = data.get("text", "")
     image = data.get("image", "")
