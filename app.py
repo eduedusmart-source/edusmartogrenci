@@ -6,29 +6,27 @@ app = Flask(__name__)
 
 messages = []
 
+
 @app.route('/send_message', methods=['POST'])
 def send_message():
     data = None
-
-    # 1. Önce body'yi string olarak oku (header'a bakma!)
     raw_data = request.data.decode("utf-8", errors="ignore")
 
-    # 2. JSON dene
+    # JSON dene
     try:
         data = json.loads(raw_data)
     except Exception:
         data = None
 
-    # 3. JSON olmadıysa form-data dene
+    # Form-data dene
     if not data and request.form:
         data = request.form.to_dict()
 
-    # 4. Hâlâ yoksa hata ver
     if not data:
         return jsonify({
             "error": "Veri parse edilemedi",
-            "raw": raw_data,                # debug için
-            "headers": dict(request.headers) # debug için
+            "raw": raw_data,
+            "headers": dict(request.headers)
         }), 415
 
     # Alanları al
@@ -53,6 +51,15 @@ def send_message():
 @app.route('/get_messages', methods=['GET'])
 def get_messages():
     return jsonify(messages), 200
+
+
+@app.route('/debug_message', methods=['POST'])
+def debug_message():
+    return jsonify({
+        "headers": dict(request.headers),
+        "raw": request.data.decode("utf-8", errors="ignore"),
+        "form": request.form.to_dict()
+    }), 200
 
 
 @app.route('/')
