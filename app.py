@@ -1,10 +1,16 @@
 from flask import Flask, request, jsonify
 import datetime
+import base64
+import os
 
 app = Flask(__name__)
 
 # Basit memory database (liste)
 messages = []
+
+# Resimleri kaydetmek için klasör
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 @app.route('/send_message', methods=['POST'])
 def send_message():
@@ -17,6 +23,23 @@ def send_message():
         "text": data["text"],
         "timestamp": datetime.datetime.utcnow().isoformat()
     }
+
+    # Eğer image alanı varsa kaydet
+    if "image" in data and data["image"]:
+        try:
+            # base64 decode et
+            image_data = base64.b64decode(data["image"])
+            filename = f"{datetime.datetime.utcnow().timestamp()}.jpg"
+            filepath = os.path.join(UPLOAD_FOLDER, filename)
+            
+            # dosyaya yaz
+            with open(filepath, "wb") as f:
+                f.write(image_data)
+
+            message["image_path"] = filepath
+        except Exception as e:
+            return jsonify({"error": f"Image decode error: {str(e)}"}), 400
+
     messages.append(message)
     return jsonify({"status": "ok", "message": message}), 200
 
