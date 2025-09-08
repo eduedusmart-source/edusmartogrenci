@@ -1,50 +1,46 @@
 from flask import Flask, request, jsonify
 import datetime
-import json
+import base64
+import os
 
 app = Flask(__name__)
 
+# Basit memory database (liste)
 messages = []
 
+# Resimleri kaydetmek için klasör
+UPLOAD_FOLDER = "uploads"
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 @app.route('/send_message', methods=['POST'])
 def send_message():
-    data = None
-    raw_data = request.data.decode("utf-8", errors="ignore")
-
-    # JSON dene
-    try:
-        data = json.loads(raw_data)
-    except Exception:
-        data = None
-
-    # Form-data dene
-    if not data and request.form:
-        data = request.form.to_dict()
-
-    if not data:
-        return jsonify({
-            "error": "Veri parse edilemedi",
-            "raw": raw_data,
-            "headers": dict(request.headers)
-        }), 415
-
-    # Alanları al
-    user = data.get("user", "")
-    text = data.get("text", "")
-    image = data.get("image", "")
-
-    if not user or not text:
-        return jsonify({"error": "user ve text alanı zorunlu"}), 400
+    data = request.json
+    if not data or "user" not in data or "text" not in data:
+        return jsonify({"error": "Missing fields"}), 400
 
     message = {
-        "user": user,
-        "text": text,
-        "image_length": len(image) if image else 0,
+        "user": data["user"],
+        "text": data["text"],
         "timestamp": datetime.datetime.utcnow().isoformat()
     }
-    messages.append(message)
 
+    # Eğer image alanı varsa kaydet
+    if "image" in data and data["image"]:
+        try:
+            # base64 decode et
+            image_data = base64.b64decode(data["image"])
+            filename = f"{datetime.datetime.utcnow().timestamp()}.jpg"
+            filepath = os.path.join(UPLOAD_FOLDER, filename)
+            
+            # dosyaya yaz
+            with open(filepath, "wb") as f:
+                f.write(image_data)
+
+            message["image_path"] = filepath
+        except Exception as e:
+            return jsonify({"error": f"Image decode error: {str(e)}"}), 400
+
+    messages.append(message)
     return jsonify({"status": "ok", "message": message}), 200
 
 
@@ -53,19 +49,13 @@ def get_messages():
     return jsonify(messages), 200
 
 
-@app.route('/debug_message', methods=['POST'])
-def debug_message():
-    return jsonify({
-        "headers": dict(request.headers),
-        "raw": request.data.decode("utf-8", errors="ignore"),
-        "form": request.form.to_dict()
-    }), 200
-
-
 @app.route('/')
 def home():
     return "Backend Çalışıyor!"
 
-
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
+
+
+
+
